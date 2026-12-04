@@ -123,6 +123,21 @@ export function setNewAdmissionId(applicationNumber) {
   return normalizedApplicationNumber;
 }
 
+export function startNewAdmission() {
+  localStorage.removeItem(scopedStorageKey(APPLICATION_ID_KEY));
+  localStorage.removeItem(scopedStorageKey(DOCUMENTS_KEY));
+  sessionStorage.removeItem(scopedStorageKey(APPLICATION_DATA_KEY));
+  sessionStorage.removeItem("sheerwood-applying-class");
+  return getNewAdmissionId();
+}
+
+export function selectAdmission(status) {
+  setNewAdmissionId(status.application.application_number);
+  syncAdmissionDataFromDatabase(status.application.form_data || {});
+  syncAdmissionDocumentsFromDatabase(status.documents || []);
+  sessionStorage.removeItem("sheerwood-applying-class");
+}
+
 const defaultDocuments = [
   { id: "report-card", name: "Report Card", status: "Not Uploaded", file: "" },
   { id: "aadhaar-card", name: "Aadhaar Card", status: "Not Uploaded", file: "" },
@@ -315,7 +330,7 @@ export async function getAdmissionDocumentRecords(accessToken) {
   const storedApplicationNumber = getStoredAdmissionId();
   if (storedApplicationNumber) {
     const records = await requestDocuments(storedApplicationNumber);
-    if (records) return records;
+    return records || [];
   }
 
   // A new browser can have a generated local ID. Resolve the parent's latest
@@ -380,6 +395,11 @@ export async function getCurrentAdmissionStatus(accessToken) {
   return result;
 }
 
+export async function getParentAdmissionStatuses(accessToken) {
+  if (!accessToken) return [];
+  return (await requestAdmissionStatus(accessToken, "/applications/statuses")) || [];
+}
+
 export async function getAdmissionStatus(accessToken, applicationNumber = getStoredAdmissionId()) {
   if (!accessToken) return null;
   if (!applicationNumber) return getCurrentAdmissionStatus(accessToken);
@@ -390,7 +410,5 @@ export async function getAdmissionStatus(accessToken, applicationNumber = getSto
     return result;
   }
 
-  // This browser may have generated a new local ID while the applicant's
-  // existing application is stored in RDS. Resolve their latest owned record.
-  return getCurrentAdmissionStatus(accessToken);
+  return null;
 }

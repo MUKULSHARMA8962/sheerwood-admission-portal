@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import {
   getAdmissionData,
-  getCurrentAdmissionStatus,
+  getAdmissionStatus,
   getStoredAdmissionId,
   saveAdmissionDraft,
   syncAdmissionDataFromDatabase,
@@ -90,7 +90,7 @@ export default function AdmissionDetails() {
     }
 
     try {
-      const nextStatus = await getCurrentAdmissionStatus(session.accessToken);
+      const nextStatus = await getAdmissionStatus(session.accessToken);
       const savedApplication = nextStatus?.application;
       const savedData = savedApplication?.form_data;
       if (savedApplication?.application_number && savedData && hydratedApplicationRef.current !== savedApplication.application_number) {

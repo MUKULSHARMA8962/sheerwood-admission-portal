@@ -1028,6 +1028,19 @@ def current_admission_status(
     return payload
 
 
+@app.get("/api/applications/statuses")
+def parent_application_statuses(
+    user: Annotated[dict[str, Any], Depends(require_roles("parent"))],
+) -> list[dict[str, Any]]:
+    """Return each application and its documents only to its owning parent."""
+    with connection() as database:
+        rows = database.execute(
+            "SELECT application_number FROM applications WHERE parent_id = ? ORDER BY id DESC",
+            (user["id"],),
+        ).fetchall()
+        return [parent_admission_status_payload(database, row["application_number"], user["id"]) for row in rows]
+
+
 @app.get("/api/applications/{application_number}/status")
 def admission_status(
     application_number: str,

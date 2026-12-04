@@ -222,6 +222,22 @@ def main():
                 assert not database.execute("SELECT 1 FROM new_admissions WHERE application_number = ?", (deletable_application_number,)).fetchone()
                 assert not database.execute("SELECT 1 FROM admission_documents WHERE application_number = ?", (deletable_application_number,)).fetchone()
 
+            sibling_data = {**application_data, "student": {**application_data["student"], "firstName": "Sibling", "birthDate": "2016-03-01"}}
+            expect(client.put("/api/applications/draft", headers=parent_headers, json={"application_number": exception_application_number, "data": sibling_data, "documents": document_metadata, "status": "draft"}), 200)
+            statuses = expect(client.get("/api/applications/statuses", headers=parent_headers), 200)
+            by_number = {item["application"]["application_number"]: item for item in statuses}
+            assert set(by_number) == {application_number, exception_application_number}
+            assert by_number[application_number]["application"]["form_data"]["student"]["birthDate"] == "2017-04-10"
+            assert by_number[exception_application_number]["application"]["form_data"]["student"]["birthDate"] == "2016-03-01"
+            assert len(by_number[application_number]["documents"]) == len(all_upload_keys)
+            assert not by_number[exception_application_number]["documents"]
+
+            expect(client.post("/api/auth/register", json={"first_name": "Other", "last_name": "Parent", "email": "other.workflow@test.example", "phone": "9876543212", "password": "ParentPass123"}), 201)
+            other_login = expect(client.post("/api/auth/login", json={"email": "other.workflow@test.example", "password": "ParentPass123", "role": "parent"}), 200)
+            other_headers = {"Authorization": f"Bearer {other_login['access_token']}"}
+            assert expect(client.get("/api/applications/statuses", headers=other_headers), 200) == []
+            expect(client.get(f"/api/applications/{application_number}/status", headers=other_headers), 404)
+
     print("PASS: parent form, uploads, admin review/re-upload/verification, approval, deletion, and database persistence.")
 
 
